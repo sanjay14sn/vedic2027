@@ -37,6 +37,8 @@ export default function StudentPortal({ publicConfig, onOpenAdmin, onToast }) {
 
   // Active exam/portal state
   const [portalData, setPortalData] = useState(null); // { student, settings, papers }
+  const [agreed, setAgreed] = useState(false);
+  const [startingExam, setStartingExam] = useState(false);
   const [activeSession, setActiveSession] = useState(null); // { sessionId, paper, durationMinutes }
   const [activePaper, setActivePaper] = useState(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
@@ -128,11 +130,25 @@ export default function StudentPortal({ publicConfig, onOpenAdmin, onToast }) {
       e.preventDefault();
     };
 
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+
+    // Prevent browser back button during active exam
+    window.history.pushState(null, '', window.location.href);
+    const handlePopState = () => {
+      window.history.pushState(null, '', window.location.href);
+      onToast('Back button is disabled during the exam', 'error');
+    };
+
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('blur', handleWindowBlur);
     window.addEventListener('keydown', handleKeyDown, true);
     window.addEventListener('keyup', handleKeyUp, true);
     window.addEventListener('beforeprint', handleBeforePrint);
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    window.addEventListener('popstate', handlePopState);
     document.addEventListener('copy', handleCopyOrCut);
     document.addEventListener('cut', handleCopyOrCut);
     document.addEventListener('contextmenu', handleContextMenu);
@@ -143,6 +159,8 @@ export default function StudentPortal({ publicConfig, onOpenAdmin, onToast }) {
       window.removeEventListener('keydown', handleKeyDown, true);
       window.removeEventListener('keyup', handleKeyUp, true);
       window.removeEventListener('beforeprint', handleBeforePrint);
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('popstate', handlePopState);
       document.removeEventListener('copy', handleCopyOrCut);
       document.removeEventListener('cut', handleCopyOrCut);
       document.removeEventListener('contextmenu', handleContextMenu);
@@ -182,34 +200,38 @@ export default function StudentPortal({ publicConfig, onOpenAdmin, onToast }) {
     try {
       const data = await api.studentLogin(trimmedName, trimmedRoll);
       setPortalData(data);
-
-      // Immediately open the first available paper and start the timed session
-      if (data.papers && data.papers.length > 0) {
-        const isFinal = data.settings.mode === 'final';
-        const isUnlimited = data.student.final_max_chances === -1;
-        const exhausted =
-          isFinal && !isUnlimited && data.student.final_chances_used >= data.student.final_max_chances;
-
-        if (!exhausted) {
-          const firstPaper = data.papers[0];
-          const session = await api.startStudentSession(data.student.roll_no, firstPaper.id);
-          finishingRef.current = false;
-          setPortalData((prev) => (prev ? { ...prev, student: session.student } : data));
-          setActiveSession(session);
-          setActivePaper(firstPaper);
-          setSecondsLeft((session.durationMinutes || data.settings.sessionTimeLimit || 30) * 60);
-          setZoom(100);
-          setFitWidth(window.innerWidth < 768);
-          setSecurityBlocked(false);
-          setSecurityReason('');
-          setViolationCount(0);
-          requestExamFullscreen();
-        }
-      }
+      setAgreed(false);
     } catch (err) {
       setError(err.message || 'Unable to log in');
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleAgreeAndStart() {
+    if (!portalData || !agreed || startingExam) return;
+    const { student, papers, settings } = portalData;
+    if (!papers || papers.length === 0) return;
+
+    setStartingExam(true);
+    try {
+      const firstPaper = papers[0];
+      const session = await api.startStudentSession(student.roll_no, firstPaper.id);
+      finishingRef.current = false;
+      setPortalData((prev) => (prev ? { ...prev, student: session.student } : prev));
+      setActiveSession(session);
+      setActivePaper(firstPaper);
+      setSecondsLeft((session.durationMinutes || settings.sessionTimeLimit || 30) * 60);
+      setZoom(100);
+      setFitWidth(window.innerWidth < 768);
+      setSecurityBlocked(false);
+      setSecurityReason('');
+      setViolationCount(0);
+      requestExamFullscreen();
+    } catch (err) {
+      onToast(err.message || 'Unable to start exam session', 'error');
+    } finally {
+      setStartingExam(false);
     }
   }
 
@@ -511,53 +533,148 @@ export default function StudentPortal({ publicConfig, onOpenAdmin, onToast }) {
     );
   }
 
-  // 2. Fallback if Logged In but No Paper Published or Chances Exhausted
+  // 2. Exam Instructions & Agreement Page (shown after login, before starting exam)
   if (portalData) {
-    const { student, settings } = portalData;
+    const { student, papers, settings } = portalData;
     const isFinal = settings.mode === 'final';
     const isUnlimited = student.final_max_chances === -1;
     const chancesExhausted =
       isFinal && !isUnlimited && student.final_chances_used >= student.final_max_chances;
+    const noPapers = !papers || papers.length === 0;
+    const timeLimit = settings.sessionTimeLimit || 15;
 
     return (
-      <div className="min-h-screen bg-[#eef2f7] flex flex-col">
-        <header className="sticky top-0 z-40 bg-[#0f1c36] text-white px-4 sm:px-6 py-3 shadow-md">
-          <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <VedicLogo logoUrl={logoUrl} size="sm" />
-              <div>
-                <h1 className="text-sm sm:text-base font-extrabold">
-                  Vedic mathematics National level online competition 2027
-                </h1>
-                <p className="text-xs text-slate-300">
-                  {student.name} ({student.roll_no}) •{' '}
-                  <span className="text-[#facc15] font-semibold">{student.category_name}</span>
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setPortalData(null)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              Sign Out
-            </button>
+      <div
+        className="min-h-screen flex flex-col relative overflow-hidden"
+        style={{
+          background:
+            'radial-gradient(ellipse at 92% 90%, #3d0d16 0%, #151e38 42%, #0b152a 100%)'
+        }}
+      >
+        {/* Top Bar */}
+        <header className="w-full px-4 sm:px-8 py-4 flex items-center justify-between gap-3">
+          <div className="inline-flex items-center gap-2 text-[#facc15]">
+            <Sparkles className="w-4 h-4 shrink-0" />
+            <span className="text-[11px] sm:text-xs font-extrabold tracking-[0.14em] uppercase">
+              NATIONAL ONLINE PORTAL 2027
+            </span>
           </div>
+
+          <button
+            type="button"
+            disabled={startingExam}
+            onClick={() => {
+              setPortalData(null);
+              setAgreed(false);
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-semibold backdrop-blur-sm transition"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>Sign Out</span>
+          </button>
         </header>
 
-        <main className="flex-1 flex items-center justify-center p-6">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm max-w-md w-full p-7 text-center space-y-3">
-            <AlertCircle className="w-10 h-10 text-amber-500 mx-auto" />
-            <h2 className="text-lg font-extrabold text-[#0f172a]">
-              {chancesExhausted ? 'Final Mode Chances Exhausted' : 'No Question Paper Available'}
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              {chancesExhausted
-                ? `You have used all ${student.final_max_chances} allowed Final Mode chance(s). Please contact the competition administrator if you need additional chances.`
-                : `No question paper has been published yet for ${student.category_name} in ${settings.mode.toUpperCase()} mode. Please check back shortly.`}
-            </p>
-          </div>
+        <main className="flex-1 flex items-center justify-center px-4 pb-10 pt-2">
+          {chancesExhausted || noPapers ? (
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-7 text-center space-y-3">
+              <AlertCircle className="w-10 h-10 text-amber-500 mx-auto" />
+              <h2 className="text-lg font-extrabold text-[#0f172a]">
+                {chancesExhausted ? 'Final Mode Chances Exhausted' : 'No Question Paper Available'}
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                {chancesExhausted
+                  ? `You have used all ${student.final_max_chances} allowed Final Mode chance(s). Please contact the competition administrator if you need additional chances.`
+                  : `No question paper has been published yet for ${student.category_name} in ${settings.mode.toUpperCase()} mode. Please check back shortly.`}
+              </p>
+            </div>
+          ) : (
+            <div className="w-full max-w-[540px] rounded-2xl overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.55)] border border-white/25 bg-white">
+              {/* Crimson Header */}
+              <div
+                className="px-6 py-5 flex items-center gap-3.5"
+                style={{
+                  background: 'linear-gradient(180deg, #8f0000 0%, #6d0000 58%, #520000 100%)'
+                }}
+              >
+                <VedicLogo logoUrl={logoUrl} size="sm" className="shrink-0" />
+                <div className="min-w-0">
+                  <h1 className="text-base sm:text-lg font-extrabold text-white leading-snug">
+                    Exam Instructions
+                  </h1>
+                  <p className="text-xs text-amber-200 truncate mt-0.5">
+                    {student.name} ({student.roll_no}) • {student.category_name}
+                  </p>
+                </div>
+              </div>
+
+              {/* Instructions Body */}
+              <div className="p-6 sm:p-7 space-y-5">
+                <ul className="space-y-3.5 text-sm text-slate-700 leading-relaxed">
+                  <li className="flex items-start gap-3">
+                    <span className="mt-1.5 w-2 h-2 rounded-full bg-[#8b0000] shrink-0" />
+                    <span>
+                      Once logged in, <strong>don&apos;t press back button or refresh button.</strong>
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-3">
+                    <span className="mt-1.5 w-2 h-2 rounded-full bg-[#8b0000] shrink-0" />
+                    <span>
+                      On exam page you will have questions and timer running down. You can scroll
+                      &amp; navigate to any question.
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-3">
+                    <span className="mt-1.5 w-2 h-2 rounded-full bg-[#8b0000] shrink-0" />
+                    <span>
+                      There will be <strong>Finish &amp; Exit</strong> button, where you can submit
+                      test. Or automatically your question paper will get closed after timer runs
+                      down.
+                    </span>
+                  </li>
+                </ul>
+
+                {/* Time Limit Highlight Box */}
+                <div className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 flex items-center gap-2.5 text-sm font-bold text-[#854d0e]">
+                  <Clock className="w-4 h-4 text-[#ca8a04] shrink-0" />
+                  <span>Time limit will be {timeLimit} mins.</span>
+                </div>
+
+                {/* Agreement Checkbox */}
+                <label className="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={agreed}
+                    disabled={startingExam}
+                    onChange={(e) => setAgreed(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 rounded border-slate-300 text-[#0f1c36] focus:ring-[#0f1c36]"
+                  />
+                  <span className="text-xs sm:text-sm font-semibold text-slate-700">
+                    I have read and agree to all the instructions above.
+                  </span>
+                </label>
+
+                {/* Start Exam Button */}
+                <button
+                  type="button"
+                  disabled={!agreed || startingExam}
+                  onClick={handleAgreeAndStart}
+                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[#0f1c36] via-[#162a54] to-[#1e3a8a] hover:opacity-95 disabled:opacity-45 text-[#facc15] font-bold text-sm shadow-md transition inline-flex items-center justify-center gap-2"
+                >
+                  {startingExam ? (
+                    <>
+                      <CircularLoader size="sm" className="text-[#facc15]" />
+                      <span>Starting Exam...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>I Agree &amp; Open Question Paper</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
         </main>
       </div>
     );
