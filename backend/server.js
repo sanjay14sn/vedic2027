@@ -92,25 +92,58 @@ function requireAdmin(req, res, next) {
   }
 }
 
+// Helper: parse datetime-local strings in IST (+05:30) so UTC servers match India time
+const COMPETITION_TZ_OFFSET = process.env.COMPETITION_TIMEZONE_OFFSET || '+05:30';
+const COMPETITION_TZ = process.env.COMPETITION_TIMEZONE || 'Asia/Kolkata';
+
+function parseCompetitionDate(dateStr) {
+  if (!dateStr) return null;
+  const trimmed = String(dateStr).trim();
+  if (!trimmed) return null;
+  // If string already has timezone info (Z or +/-HH:MM), parse directly
+  if (/(Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)) {
+    const d = new Date(trimmed);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  // Normalize "YYYY-MM-DDTHH:mm" -> "YYYY-MM-DDTHH:mm:00+05:30"
+  const withSeconds = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(trimmed)
+    ? `${trimmed}:00`
+    : trimmed;
+  const d = new Date(`${withSeconds}${COMPETITION_TZ_OFFSET}`);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+function formatCompetitionDate(date) {
+  return date.toLocaleString('en-IN', {
+    timeZone: COMPETITION_TZ,
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  });
+}
+
 // Helper: check access window
 function checkAccessWindow(settings, student) {
   const now = new Date();
   const startStr = (student && student.custom_start) || settings.access_start;
   const endStr = (student && student.custom_end) || settings.access_end;
 
-  const start = startStr ? new Date(startStr) : null;
-  const end = endStr ? new Date(endStr) : null;
+  const start = parseCompetitionDate(startStr);
+  const end = parseCompetitionDate(endStr);
 
-  if (start && !isNaN(start.getTime()) && now < start) {
+  if (start && now < start) {
     return {
       allowed: false,
-      reason: `Competition access opens on ${start.toLocaleString()}.`
+      reason: `Competition access opens on ${formatCompetitionDate(start)} IST.`
     };
   }
-  if (end && !isNaN(end.getTime()) && now > end) {
+  if (end && now > end) {
     return {
       allowed: false,
-      reason: `Competition access window closed on ${end.toLocaleString()}.`
+      reason: `Competition access window closed on ${formatCompetitionDate(end)} IST.`
     };
   }
   return { allowed: true };
