@@ -23,7 +23,7 @@ Full-stack competition management portal (Admin Back-End Dashboard + Student Com
 # Install dependencies
 npm run install:all
 
-# Start backend API (port 4000)
+# Start backend API (port 4010)
 npm run start:backend
 
 # Start frontend dev server (port 5173) in another terminal
@@ -35,5 +35,5 @@ For production single-server deployment:
 npm run build
 npm run start:backend
 ```
-Then open `http://localhost:4000`.
+Then open `http://localhost:4010`.
 

@@ -21,7 +21,7 @@ const {
 const { generateSamplePdf } = require('./pdfGenerator');
 
 const app = express();
-const PORT = process.env.PORT || 4000;
+const PORT = process.env.PORT || 4010;
 const JWT_SECRET = process.env.JWT_SECRET || 'vedic-math-competition-2027-secret-key';
 
 app.use(cors());
