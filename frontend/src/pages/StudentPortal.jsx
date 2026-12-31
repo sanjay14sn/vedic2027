@@ -699,19 +699,24 @@ export default function StudentPortal({ publicConfig, onOpenAdmin, onToast }) {
             {/* Footer Info */}
             <div className="mt-5 pt-4 border-t border-slate-100 text-center space-y-1.5">
               {(formattedCompetitionDate || formattedCompetitionTime) && (
-                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-600">
-                  {formattedCompetitionDate && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-[#eab308]" />
-                      Date: <strong className="text-[#0f172a]">{formattedCompetitionDate}</strong>
-                    </span>
-                  )}
-                  {formattedCompetitionTime && (
-                    <span className="inline-flex items-center gap-1.5">
-                      <Clock className="w-3.5 h-3.5 text-[#eab308]" />
-                      Time: <strong className="text-[#0f172a]">{formattedCompetitionTime}</strong>
-                    </span>
-                  )}
+                <div className="space-y-1">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#8b0000]">
+                    Competition on
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                    {formattedCompetitionDate && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 text-[#eab308]" />
+                        Date: <strong className="text-[#0f172a]">{formattedCompetitionDate}</strong>
+                      </span>
+                    )}
+                    {formattedCompetitionTime && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5 text-[#eab308]" />
+                        Time: <strong className="text-[#0f172a]">{formattedCompetitionTime}</strong>
+                      </span>
+                    )}
+                  </div>
                 </div>
               )}
               <p className="text-[11px] text-slate-400">
