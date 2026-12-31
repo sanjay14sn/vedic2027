@@ -1,8 +1,10 @@
 import React from 'react';
 import { X, ExternalLink, FileText } from 'lucide-react';
+import { resolveAssetUrl } from '../api';
 
 export default function PdfPreviewModal({ paper, onClose }) {
   if (!paper) return null;
+  const pdfUrl = resolveAssetUrl(paper.file_path);
 
   return (
     <div
@@ -25,7 +27,7 @@ export default function PdfPreviewModal({ paper, onClose }) {
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <a
-              href={paper.file_path}
+              href={pdfUrl}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-medium text-gold-400 transition"
@@ -44,7 +46,7 @@ export default function PdfPreviewModal({ paper, onClose }) {
         </div>
         <div className="flex-1 bg-slate-100">
           <iframe
-            src={paper.file_path}
+            src={pdfUrl}
             title={paper.title}
             className="w-full h-full border-0"
           />

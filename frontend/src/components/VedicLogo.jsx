@@ -1,4 +1,5 @@
 import React from 'react';
+import { resolveAssetUrl } from '../api';
 
 export default function VedicLogo({ logoUrl, size = 'md', className = '' }) {
   const sizes = {
@@ -14,7 +15,11 @@ export default function VedicLogo({ logoUrl, size = 'md', className = '' }) {
       <div
         className={`${sizeClass} rounded-xl overflow-hidden shadow-md border-2 border-[#d4af37] bg-white flex items-center justify-center shrink-0 ${className}`}
       >
-        <img src={logoUrl} alt="Competition Logo" className="w-full h-full object-contain" />
+        <img
+          src={resolveAssetUrl(logoUrl)}
+          alt="Competition Logo"
+          className="w-full h-full object-contain"
+        />
       </div>
     );
   }

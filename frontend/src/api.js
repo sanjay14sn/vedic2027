@@ -1,5 +1,16 @@
 const TOKEN_KEY = 'vm2027_admin_token';
 
+export const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL || 'https://vedic2027.idealplayabacusindia.com'
+).replace(/\/+$/, '');
+
+export function resolveAssetUrl(assetPath) {
+  if (!assetPath) return '';
+  if (/^(https?:|data:|blob:)/i.test(assetPath)) return assetPath;
+  const cleanPath = assetPath.startsWith('/') ? assetPath : `/${assetPath}`;
+  return `${API_BASE_URL}${cleanPath}`;
+}
+
 export function getAdminToken() {
   return localStorage.getItem(TOKEN_KEY);
 }
@@ -19,7 +30,8 @@ async function request(url, options = {}) {
     headers['Content-Type'] = 'application/json';
   }
 
-  const res = await fetch(url, { ...options, headers });
+  const fullUrl = /^https?:\/\//i.test(url) ? url : `${API_BASE_URL}${url}`;
+  const res = await fetch(fullUrl, { ...options, headers });
   const contentType = res.headers.get('content-type') || '';
 
   if (!res.ok) {

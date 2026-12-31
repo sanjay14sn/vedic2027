@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import VedicLogo from '../components/VedicLogo';
 import CircularLoader from '../components/CircularLoader';
-import { api } from '../api';
+import { api, resolveAssetUrl } from '../api';
 
 function formatTimerSpaced(totalSeconds) {
   const mins = Math.floor(totalSeconds / 60);
@@ -480,7 +480,7 @@ export default function StudentPortal({ publicConfig, onOpenAdmin, onToast }) {
               >
                 <iframe
                   key={`${activePaper.id}-${fitWidth ? 'fit' : zoom}`}
-                  src={`${activePaper.file_path}#toolbar=0&navpanes=0&${
+                  src={`${resolveAssetUrl(activePaper.file_path)}#toolbar=0&navpanes=0&${
                     fitWidth ? 'view=FitH' : `zoom=${zoom}`
                   }`}
                   title={activePaper.title}
