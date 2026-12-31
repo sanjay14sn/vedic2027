@@ -1,0 +1,21 @@
+{
+  "name": "vedic-math-backend",
+  "version": "1.0.0",
+  "description": "Backend API for Vedic Mathematics National Level Online Competition 2027",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^18.0.10",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "mongodb": "^7.10.1",
+    "multer": "^1.4.5-lts.1",
+    "pdfkit": "^0.16.0",
+    "xlsx": "^0.18.5"
+  }
+}
